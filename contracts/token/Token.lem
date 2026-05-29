@@ -1,0 +1,52 @@
+// LToken Standard — Lemma's unified token standard
+// Equivalent to ERC-20 + ERC-777 + ERC-4626 in one config-driven contract
+// See docs/03-LANGUAGE_SPEC.md section 24 for full spec
+
+import { Token } from "@std/token"
+
+// Example: Safe token with all protections enabled
+token ExampleToken extends Token {
+    config {
+        name: "Example Token"
+        symbol: "EXT"
+        decimals: 18
+        maxSupply: 1_000_000_000
+
+        antiHoneypot: true
+        maxFeePercent: 10
+        approvalExpiry: 24.hours
+        approvalOneTime: true
+
+        mintable: false
+        pausable: false
+        freezable: false
+        upgradeable: false
+
+        fairLaunch: {
+            enabled: true
+            maxBuyPerWallet: 10_000
+            cooldownBetweenBuys: 30.seconds
+            antiSnipeBlocks: 3
+            duration: 24.hours
+        }
+
+        vesting: {
+            team: { amount: 15%, cliff: 6.months, linear: 24.months }
+        }
+    }
+
+    // Sandboxed transfer hook — can read AND write own state
+    #[onTransfer]
+    fn onTransfer(from: Address, to: Address, amount: u128) {
+        if (self.isPair(to)) {
+            let tax = amount * 0.05
+            self.burn(tax * 0.40)
+            self.addLiquidity(tax * 0.30)
+            self.distributeToHolders(tax * 0.30)
+        }
+    }
+
+    metadata {
+        website: "https://example.com"
+    }
+}

@@ -1,0 +1,12 @@
+[project]
+name = "lemma-contracts"
+version = "0.1.0"
+description = "Standard contract templates for the Lemma blockchain"
+
+[dependencies]
+"@std/token" = "builtin"
+"@std/access" = "builtin"
+"@std/security" = "builtin"
+"@std/math" = "builtin"
+"@std/governance" = "builtin"
+"@std/dex" = "builtin"
