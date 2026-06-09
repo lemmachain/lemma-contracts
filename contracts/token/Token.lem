@@ -1,10 +1,12 @@
 // LToken Standard — Lemma's unified token standard
-// Equivalent to ERC-20 + ERC-777 + ERC-4626 in one config-driven contract
-// See docs/03-LANGUAGE_SPEC.md section 24 for full spec
+// See docs/03-LANGUAGE_SPEC.md section 24 for the full spec.
+//
+// `Token` is the plain (no-fee) base — the common case. For fee-on-transfer,
+// extend `TaxToken` instead (see TaxToken.lem / §24.2).
 
 import { Token } from "@std/token"
 
-// Example: Safe token with all protections enabled
+// Example: a safe plain token with optional protections enabled.
 token ExampleToken extends Token {
     config {
         name: "Example Token"
@@ -12,39 +14,44 @@ token ExampleToken extends Token {
         decimals: 18
         maxSupply: 1_000_000_000
 
+        // Require a symmetric sell path — rejects honeypots at compile time (SAFETY-001).
         antiHoneypot: true
-        maxFeePercent: 10
-        approvalExpiry: 24.hours
-        approvalOneTime: true
 
+        // Bounded approvals (no infinite/perpetual allowance) — SAFETY-006.
+        approvalExpiry: 24.hours        // max approval lifetime
+        approvalOneTime: true           // force one-time approvals
+
+        // Capability flags — RATCHET-OFF (on -> off allowed, never back on).
         mintable: false
         pausable: false
         freezable: false
         upgradeable: false
 
+        // Anti-whale hold cap — RATCHET-UP only (omit to disable). Requires a
+        // wallet-exempt interface (below) — SAFETY-023.
+        maxWallet: 5_000_000
+
+        // Launch protection — auto-expires after `duration` (omit to disable).
         fairLaunch: {
             enabled: true
-            maxBuyPerWallet: 10_000
             cooldownBetweenBuys: 30.seconds
             antiSnipeBlocks: 3
             duration: 24.hours
         }
-
-        vesting: {
-            team: { amount: 15%, cliff: 6.months, linear: 24.months }
-        }
     }
 
-    // Sandboxed transfer hook — can read AND write own state
-    #[onTransfer]
-    fn onTransfer(from: Address, to: Address, amount: u128) {
-        if (self.isPair(to)) {
-            let tax = amount * 0.05
-            self.burn(tax * 0.40)
-            self.addLiquidity(tax * 0.30)
-            self.distributeToHolders(tax * 0.30)
-        }
+    state {
+        // Required because `maxWallet` is set: addresses the protocol cannot know
+        // (treasury, CEX, staking) must be exemptable by the dev — SAFETY-023.
+        walletExempt: Set<Address>
     }
+
+    @onlyOwner
+    pub fn setWalletExempt(addr: Address, on: bool) {
+        if (on) { self.walletExempt.add(addr) } else { self.walletExempt.remove(addr) }
+        emit WalletExemptUpdated { addr, on }
+    }
+    fn isWalletExempt(addr: Address) -> bool { return self.walletExempt.has(addr) }
 
     metadata {
         website: "https://example.com"
