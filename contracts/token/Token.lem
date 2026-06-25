@@ -14,8 +14,8 @@ token ExampleToken extends Token {
         decimals: 18
         maxSupply: 1_000_000_000
 
-        // Require a symmetric sell path — rejects honeypots at compile time (SAFETY-001).
-        antiHoneypot: true
+        // Anti-honeypot is a protocol invariant — no opt-in flag needed (DB-A57).
+        // SAFETY-001 fires unconditionally for all tokens.
 
         // Bounded approvals (no infinite/perpetual allowance) — SAFETY-006.
         approvalExpiry: 24.hours        // max approval lifetime
@@ -30,14 +30,6 @@ token ExampleToken extends Token {
         // Anti-whale hold cap — RATCHET-UP only (omit to disable). Requires a
         // wallet-exempt interface (below) — SAFETY-023.
         maxWallet: 5_000_000
-
-        // Launch protection — auto-expires after `duration` (omit to disable).
-        fairLaunch: {
-            enabled: true
-            cooldownBetweenBuys: 30.seconds
-            antiSnipeBlocks: 3
-            duration: 24.hours
-        }
     }
 
     state {
